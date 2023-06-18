@@ -1,7 +1,7 @@
 import initMatrix from '../../../client/initMatrix';
 import { emojis } from './emoji';
 
-const eventType = 'io.element.recent_emoji';
+const eventType = 'io.pony.house.recent_emoji';
 
 function getRecentEmojisRaw() {
   return initMatrix.matrixClient.getAccountData(eventType)?.getContent().recent_emoji ?? [];
