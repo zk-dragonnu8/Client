@@ -3,8 +3,6 @@
 */
 
 import EventEmitter from 'events';
-import moment from 'moment-timezone';
-import { objType } from '../tools';
 
 // Emitter
 class EnvAPI extends EventEmitter {
@@ -20,19 +18,22 @@ class EnvAPI extends EventEmitter {
       this.InitializedDB = true;
 
       if (__ENV_APP__.ELECTRON_MODE) {
-        if (global.tinyDB && typeof global.tinyDB.startClient === 'function')
-          await global.tinyDB.startClient();
+        if (global.tinyJsonDB && typeof global.tinyJsonDB.startClient === 'function')
+          await global.tinyJsonDB.startClient();
 
         if (typeof __ENV_APP__.WEB3 === 'boolean' && __ENV_APP__.WEB3) {
-          await this.getDB('WEB3');
+          const WEB3 = await this.getDB('WEB3');
+          if (typeof WEB3 === 'boolean') this.content.WEB3 = WEB3;
         }
 
         if (typeof __ENV_APP__.IPFS === 'boolean' && __ENV_APP__.IPFS) {
-          await this.getDB('IPFS');
+          const IPFS = await this.getDB('IPFS');
+          if (typeof IPFS === 'boolean') this.content.IPFS = IPFS;
         }
 
         if (typeof __ENV_APP__.SAVE_ROOM_DB === 'boolean' && __ENV_APP__.SAVE_ROOM_DB) {
-          await this.getDB('SAVE_ROOM_DB');
+          const SAVE_ROOM_DB = await this.getDB('SAVE_ROOM_DB');
+          if (typeof SAVE_ROOM_DB === 'boolean') this.content.SAVE_ROOM_DB = SAVE_ROOM_DB;
         }
       }
     }
@@ -83,15 +84,11 @@ class EnvAPI extends EventEmitter {
     return this.content;
   }
 
+  // eslint-disable-next-line class-methods-use-this
   async getDB(folder) {
     if (__ENV_APP__.ELECTRON_MODE) {
-      const data = await global.tinyDB.get(`SELECT * FROM envData WHERE id=$id;`, { $id: folder });
-      if (objType(data, 'object') && typeof data.value === 'string') {
-        this.content[folder] =
-          data.value === 'true' ? true : data.value === 'false' ? false : data.value;
-        return this.content[folder];
-      }
-      return null;
+      const newValue = await global.tinyJsonDB.get('envData', folder);
+      return newValue;
     }
 
     return null;
@@ -106,14 +103,7 @@ class EnvAPI extends EventEmitter {
         if (!__ENV_APP__.ELECTRON_MODE) {
           global.localStorage.setItem('ponyHouse-env', JSON.stringify(this.content));
         } else {
-          global.tinyDB.run(
-            `INSERT OR REPLACE INTO envData (id, unix, value) VALUES($id, $unix, $value);`,
-            {
-              $id: folder,
-              $unix: moment().unix(),
-              $value: String(value),
-            },
-          );
+          global.tinyJsonDB.update('envData', folder, value);
         }
 
         this.emit(folder, value);
