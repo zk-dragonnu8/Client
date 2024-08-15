@@ -33,7 +33,7 @@ function Clock({
   const timeText = momentFormat[!showSeconds ? 'clock' : 'clock2']();
 
   return (
-    <time className={className}>
+    <time className={className} type="clock" timezone={timezone}>
       {now.format(!calendarFormat ? timeText : calendarFormat.replace('{time}', timeText))}
     </time>
   );
