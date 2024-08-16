@@ -2,9 +2,18 @@ import React, { useEffect, useReducer, useState } from 'react';
 import PropTypes from 'prop-types';
 
 import moment, { momentFormat } from '@src/util/libs/momentjs';
-import matrixAppearance from '../../../util/libs/appearance';
+import { getTimestampRules } from '@src/util/markdown';
 
-function TimeFromNow({ className = null, intervalTimeout = 1000, timestamp = null }) {
+import matrixAppearance from '../../../util/libs/appearance';
+import Tooltip from '../tooltip/Tooltip';
+
+function TimeFromNow({
+  className = null,
+  intervalTimeout = 1000,
+  timestamp = null,
+  onChange = null,
+  placement = null,
+}) {
   const [, forceUpdate] = useReducer((count) => count + 1, 0);
   const now = moment(timestamp);
 
@@ -21,16 +30,31 @@ function TimeFromNow({ className = null, intervalTimeout = 1000, timestamp = nul
     };
   });
 
-  return (
+  if (onChange)
+    onChange({
+      now,
+    });
+
+  const result = (
     <time className={className} dateTime={now.toISOString()} type="fromnow">
       {now.fromNow()}
     </time>
   );
+
+  if (!placement) return result;
+  const timestampRules = getTimestampRules();
+  return (
+    <Tooltip content={now.format(timestampRules.F())} placement={placement}>
+      {result}
+    </Tooltip>
+  );
 }
 
 TimeFromNow.propTypes = {
+  placement: PropTypes.oneOf(['top', 'right', 'bottom', 'left']),
   className: PropTypes.string,
   intervalTimeout: PropTypes.number,
   timestamp: PropTypes.number.isRequired,
+  onChange: PropTypes.func,
 };
 export default TimeFromNow;
