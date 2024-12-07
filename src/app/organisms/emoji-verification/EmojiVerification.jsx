@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
 import { Crypto } from 'matrix-js-sdk';
-import { CrossSigningKey } from 'matrix-js-sdk/lib/crypto-api';
+import { CrossSigningKey, VerificationPhase } from 'matrix-js-sdk/lib/crypto-api';
 
 import { twemojifyReact } from '../../../util/twemojify';
 
@@ -19,33 +19,20 @@ import Dialog from '../../molecules/dialog/Dialog';
 import { useStore } from '../../hooks/useStore';
 import { accessSecretStorage } from '../settings/SecretStorageAccess';
 
-const phases = {
-  Nothing: 0,
-  Unsent: 1,
-  Requested: 2,
-  Ready: 3,
-  Started: 4,
-  Cancelled: 5,
-  Done: 6,
-};
-
 // Render message status
 const renderWait = (request) => {
   let body;
   switch (request.phase) {
-    case phases.Nothing:
-      body = 'Preparing the verification...';
-      break;
-    case phases.Unsent:
+    case VerificationPhase.Unsent:
       body = 'Starting the verification...';
       break;
-    case phases.Requested:
+    case VerificationPhase.Requested:
       body = 'An request has been sent or received from other device...';
       break;
-    case phases.Ready:
+    case VerificationPhase.Ready:
       body = 'Validating devices...';
       break;
-    case phases.Started:
+    case VerificationPhase.Started:
       body = 'The verification is in flight. Waiting for the verification...';
       break;
   }
@@ -80,7 +67,8 @@ function EmojiVerificationContent({ data, requestClose }) {
   };
 
   const beginVerification = async () => {
-    if (request.phase === phases.Cancelled || request.phase === phases.Done) return;
+    if (request.phase === VerificationPhase.Cancelled || request.phase === VerificationPhase.Done)
+      return;
     // Get crypto and start now
     const crypto = mx.getCrypto();
     try {
@@ -96,17 +84,21 @@ function EmojiVerificationContent({ data, requestClose }) {
             request.cancel();
             return;
           }
-          if (request.phase === phases.Cancelled || request.phase === phases.Done) return;
+          if (
+            request.phase === VerificationPhase.Cancelled ||
+            request.phase === VerificationPhase.Done
+          )
+            return;
         }
         await mx.checkOwnCrossSigningTrust();
       }
       setProcess(true);
 
       // Accept new request
-      if (request.phase === phases.Requested) await request.accept();
+      if (request.phase === VerificationPhase.Requested) await request.accept();
 
       // Ready? Let's go!
-      if (request.phase === phases.Ready) {
+      if (request.phase === VerificationPhase.Ready) {
         const verifier = await request.startVerification('m.sas.v1');
         await startVerification(verifier);
       }
@@ -137,14 +129,15 @@ function EmojiVerificationContent({ data, requestClose }) {
   // Checking phases here
   useEffect(() => {
     // Close request. This is tiny okay now
-    if (request.phase === phases.Done || request.phase === phases.Cancelled) {
+    if (request.phase === VerificationPhase.Done || request.phase === VerificationPhase.Cancelled) {
       requestClose();
       return;
     }
 
     mountStore.setItem(true);
     const handleChange2 = () => {
-      if (request.phase === phases.Cancelled || request.phase === phases.Done) requestClose();
+      if (request.phase === VerificationPhase.Cancelled || request.phase === VerificationPhase.Done)
+        requestClose();
     };
 
     const handleChange = () => {
@@ -161,7 +154,7 @@ function EmojiVerificationContent({ data, requestClose }) {
     // The Request Function
     const req = request;
     const reqCancel = () => {
-      if (req.phase !== phases.Cancelled && req.phase !== phases.Done) {
+      if (req.phase !== VerificationPhase.Cancelled && req.phase !== VerificationPhase.Done) {
         req.cancel();
       }
     };
@@ -180,7 +173,7 @@ function EmojiVerificationContent({ data, requestClose }) {
       targetDevice &&
       request.otherUserId &&
       request.otherDeviceId &&
-      request.phase === phases.Requested
+      request.phase === VerificationPhase.Requested
     ) {
       request
         .accept()
